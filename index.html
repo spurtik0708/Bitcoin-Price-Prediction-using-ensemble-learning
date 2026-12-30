@@ -12,33 +12,48 @@ button.secondary{background:#1e293b;color:#fff;border:1px solid #334155}.meta{co
 </style></head><body><main class="wrap"><span class="badge">ML · TIME SERIES · DEMO</span>
 <h1>Bitcoin <span>Prediction</span></h1>
 <p class="sub">Ensemble-learning research project with rolling returns, moving averages and volatility features.</p>
-<p class="warn">Educational demo with synthetic illustrative data — not financial advice, not live BTC prices.</p>
-<section class="stats"><div class="stat"><b id="last">—</b><span>Last demo price</span></div>
-<div class="stat"><b id="ma7">—</b><span>7-day average</span></div>
-<div class="stat"><b id="ma30">—</b><span>30-day average</span></div>
+<p class="warn">Live BTC/USD hourly candles from Coinbase public API. Ensemble of trend, momentum and regression signals computed in your browser. Educational only — not financial advice. Original notebook trained on Kaggle data; this live demo is a separate real-time layer.</p>
+<section class="stats"><div class="stat"><b id="last">—</b><span>Live BTC price</span></div>
+<div class="stat"><b id="ma7">—</b><span>24h average</span></div>
+<div class="stat"><b id="ma30">—</b><span>7-day average</span></div>
 <div class="stat"><b id="vol">—</b><span>Volatility</span></div></section>
 <section class="card"><canvas id="chart" width="1000" height="340"></canvas>
-<p class="meta">Orange: demo price · Blue: 7-day MA · Green: 30-day MA</p>
+<p class="meta">Orange: live BTC price (hourly, 7 days) · Blue: 24h MA · Green: 7-day MA</p>
 <button id="regen">Generate new demo series</button><button class="secondary" id="trendBtn">Toggle trend view</button>
 <p class="meta" id="signal"></p></section>
-<div class="grid">
+<div class="grid" id="models"></div><div class="grid">
 <div class="card"><h3>Features</h3><p class="meta">Daily returns, 7/30-day moving averages, rolling volatility — see features.py.</p></div>
-<div class="card"><h3>Model</h3><p class="meta">Ensemble learning notebook for price prediction experiments.</p></div>
+<div class="card"><h3>Model</h3><p class="meta">Original notebook: ensemble model trained on Kaggle Bitcoin data. Live layer: trend + momentum + regression ensemble on real candles.</p></div>
 <div class="card"><h3>Honest limits</h3><p class="meta">Markets are noisy. Past patterns do not guarantee future prices.</p></div></div>
 </main><script>
-let prices=[],trend=false;const $=id=>document.getElementById(id);
-function gen(){prices=[];let p=97000;for(let i=0;i<90;i++){p*=1+(Math.random()-.485)*.025;prices.push(p)}draw()}
+let prices=[],times=[],trend=false;const $=id=>document.getElementById(id);
+async function load(){try{let ar=await fetch('/api/predict');if(ar.ok){let a=await ar.json();
+prices=a.prices;times=prices.map(()=>new Date(a.last_time_ms));draw();
+$('signal').innerHTML+='<br><b>Your models live</b> — ensemble next hour: <b>$'+Math.round(a.ensemble_next_hour).toLocaleString()+'</b>';
+$('models').innerHTML=Object.entries(a.models).map(([k,v])=>`<div class="card"><h3>${k}</h3><p class="meta">Next hour: <b>$${Math.round(v.next_hour).toLocaleString()}</b><br>Backtest RMSE: $${Math.round(v.backtest_rmse).toLocaleString()}</p></div>`).join('');
+return}}catch(e){}
+try{let r=await fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600');
+let d=await r.json();d=d.sort((a,b)=>a[0]-b[0]).slice(-168);prices=d.map(k=>parseFloat(k[4]));times=d.map(k=>new Date(k[0]*1000));draw()}
+catch(e){$('signal').textContent='Live feed unavailable right now — check connection and refresh.'}}
 function ma(n,i){let s=prices.slice(Math.max(0,i-n+1),i+1);return s.reduce((a,b)=>a+b,0)/s.length}
-function draw(){let last=prices[prices.length-1];$('last').textContent='$'+Math.round(last).toLocaleString();
-$('ma7').textContent='$'+Math.round(ma(7,89)).toLocaleString();$('ma30').textContent='$'+Math.round(ma(30,89)).toLocaleString();
+function draw(){if(!prices.length)return;let n=prices.length-1,last=prices[n];
+$('last').textContent='$'+Math.round(last).toLocaleString();
+$('ma7').textContent='$'+Math.round(ma(24,n)).toLocaleString();$('ma30').textContent='$'+Math.round(ma(168,n)).toLocaleString();
 let rets=prices.slice(1).map((p,i)=>p/prices[i]-1),mean=rets.reduce((a,b)=>a+b,0)/rets.length;
 let vol=Math.sqrt(rets.reduce((a,r)=>a+(r-mean)**2,0)/rets.length);$('vol').textContent=(vol*100).toFixed(2)+'%';
-$('signal').textContent=ma(7,89)>ma(30,89)?'Demo signal: short-term average above long-term average (uptrend pattern).':'Demo signal: short-term average below long-term average (downtrend pattern).';
+// ensemble: trend + momentum + linear regression forecast
+let trendSig=ma(24,n)>ma(168,n)?1:-1, mom=prices[n]/prices[n-24]-1, momSig=mom>0?1:-1;
+let xs=prices.slice(-48),xm=23.5,ym=xs.reduce((a,b)=>a+b,0)/48;
+let slope=xs.reduce((a,y,i)=>a+(i-xm)*(y-ym),0)/xs.reduce((a,_,i)=>a+(i-xm)**2,0);
+let forecast=ym+slope*48, regSig=forecast>last?1:-1;
+let votes=trendSig+momSig+regSig;
+$('signal').innerHTML=`Ensemble votes — Trend(24h vs 7d): <b>${trendSig>0?'Up':'Down'}</b> · Momentum 24h: <b>${(mom*100).toFixed(2)}%</b> · Regression next-hour forecast: <b>$${Math.round(forecast).toLocaleString()}</b><br>Ensemble outlook: <b>${votes>0?'Bullish':'Bearish'}</b> (${Math.abs(votes)}/3 signals agree) · Updated ${times[n].toLocaleString()}`;
 let c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,1000,340);
-let all=trend?prices.map((_,i)=>ma(7,i)):prices,min=Math.min(...prices)*.98,max=Math.max(...prices)*1.02;
+let min=Math.min(...prices)*.998,max=Math.max(...prices)*1.002;
 function line(vals,color){x.beginPath();x.strokeStyle=color;x.lineWidth=3;
-vals.forEach((v,i)=>{let px=30+i*(940/89),py=310-((v-min)/(max-min))*280;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+vals.forEach((v,i)=>{let px=30+i*(940/(prices.length-1)),py=310-((v-min)/(max-min))*280;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
 x.strokeStyle='#26335c';for(let i=0;i<5;i++){x.beginPath();x.moveTo(30,30+i*70);x.lineTo(970,30+i*70);x.stroke()}
-line(prices,'#fb923c');line(prices.map((_,i)=>ma(7,i)),'#38bdf8');line(prices.map((_,i)=>ma(30,i)),'#34d399')}
-$('regen').addEventListener('click',gen);$('trendBtn').addEventListener('click',()=>{trend=!trend;draw()});gen();
+line(prices,'#fb923c');line(prices.map((_,i)=>ma(24,i)),'#38bdf8');line(prices.map((_,i)=>ma(168,i)),'#34d399')}
+$('regen').textContent='Refresh live data';$('regen').addEventListener('click',load);
+$('trendBtn').addEventListener('click',()=>{trend=!trend;draw()});load();setInterval(load,60000);
 </script></body></html>

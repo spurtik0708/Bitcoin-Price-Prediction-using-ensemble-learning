@@ -1,0 +1,7 @@
+services:
+  - type: web
+    name: bitcoin-prediction-live
+    runtime: python
+    plan: free
+    buildCommand: pip install flask scikit-learn numpy
+    startCommand: python live_app.py
