@@ -12,7 +12,7 @@ button.secondary{background:#1e293b;color:#fff;border:1px solid #334155}.meta{co
 </style></head><body><main class="wrap"><span class="badge">ML · TIME SERIES · DEMO</span>
 <h1>Bitcoin <span>Prediction</span></h1>
 <p class="sub">Ensemble-learning research project with rolling returns, moving averages and volatility features.</p>
-<p class="warn">Live BTC/USD hourly candles from Coinbase public API. Ensemble of trend, momentum and regression signals computed in your browser. Educational only — not financial advice. Original notebook trained on Kaggle data; this live demo is a separate real-time layer.</p>
+<p class="warn">Live BTC/USD hourly candles from Coinbase public API. Seven classical models from the original utils.py — SVR (linear/RBF), Linear Regression, Random Forest, KNN, Decision Tree, ElasticNet — retrained server-side on live candles, previous close predicting next close, chronological 80/20 backtest. LSTM stays in utils.py (too heavy for free hosting). Each model is shown against a repeat-last-price baseline RMSE, even when the baseline wins. Educational only — not financial advice. Original notebook trained on Kaggle data; this live demo is a separate real-time layer.</p>
 <section class="stats"><div class="stat"><b id="last">—</b><span>Live BTC price</span></div>
 <div class="stat"><b id="ma7">—</b><span>24h average</span></div>
 <div class="stat"><b id="ma30">—</b><span>7-day average</span></div>
@@ -29,7 +29,7 @@ button.secondary{background:#1e293b;color:#fff;border:1px solid #334155}.meta{co
 let prices=[],times=[],trend=false;const $=id=>document.getElementById(id);
 async function load(){try{let ar=await fetch('/api/predict');if(ar.ok){let a=await ar.json();
 prices=a.prices;times=prices.map(()=>new Date(a.last_time_ms));draw();
-$('signal').innerHTML+='<br><b>Your models live</b> — ensemble next hour: <b>$'+Math.round(a.ensemble_next_hour).toLocaleString()+'</b>';
+$('signal').innerHTML+='<br>'+Object.entries(a.models).map(([k,v])=>k+': $'+Math.round(v.next_hour).toLocaleString()+' (RMSE '+v.backtest_rmse+' vs baseline '+v.baseline_rmse+')').join('<br>')+'<br><b>Ensemble next hour: $'+Math.round(a.ensemble_next_hour).toLocaleString()+'</b>';
 $('models').innerHTML=Object.entries(a.models).map(([k,v])=>`<div class="card"><h3>${k}</h3><p class="meta">Next hour: <b>$${Math.round(v.next_hour).toLocaleString()}</b><br>Backtest RMSE: $${Math.round(v.backtest_rmse).toLocaleString()}</p></div>`).join('');
 return}}catch(e){}
 try{let r=await fetch('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600');

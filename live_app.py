@@ -43,6 +43,9 @@ def predict_all(prices):
         model.fit(X,y)
         nxt=float(model.predict([[prices[-1]]])[0])
         out[name]={"next_hour":round(nxt,2),"backtest_rmse":round(rmse,2)}
+    # repeat-last-price baseline on same backtest window
+    baseline_rmse=float(np.sqrt(mean_squared_error(y[split:],X[split:])))
+    for v in out.values(): v["baseline_rmse"]=round(baseline_rmse,2)
     ensemble=sum(v["next_hour"] for v in out.values())/len(out)
     return out, round(ensemble,2)
 
