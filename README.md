@@ -6,7 +6,8 @@ Ensemble learning for BTC price prediction (educational).
 ![Author](https://img.shields.io/badge/author-Spurthik%20Gurram-blue)
 
 ## Live demo
-See portfolio: https://spurthik.onrender.com/
+Live: https://spurtik0708.github.io/Bitcoin-Price-Prediction-using-ensemble-learning/
+Portfolio: https://spurthik.onrender.com/
 
 ## Features
 - Ensemble notebook

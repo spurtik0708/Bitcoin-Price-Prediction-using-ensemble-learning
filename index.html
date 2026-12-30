@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bitcoin Price Prediction — Ensemble Learning</title><style>
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,sans-serif;background:radial-gradient(900px 500px at 15% 0,#f7931a33,transparent),radial-gradient(700px 500px at 90% 15%,#0ea5e933,transparent),#070b14;color:#f8fafc;min-height:100vh}
+.wrap{max-width:1080px;margin:auto;padding:32px 20px 52px}.badge{background:#f7931a;color:#431407;font-weight:900;padding:6px 14px;border-radius:999px;letter-spacing:.12em;font-size:12px}
+h1{font-size:clamp(48px,9vw,88px);margin:16px 0 8px;letter-spacing:-.05em}h1 span{color:#fb923c}.sub{color:#cbd5e1;font-size:18px;max-width:760px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:26px 0}.stat,.card{background:linear-gradient(160deg,#121c2e,#0c1424);border:1px solid #334155;border-radius:20px;padding:20px;box-shadow:0 18px 45px #0007}
+.stat b{font-size:28px;display:block}.stat span{color:#94a3b8;text-transform:uppercase;letter-spacing:.12em;font-size:11px;font-weight:800}
+canvas{width:100%;height:340px;display:block}button{background:#f7931a;color:#431407;border:0;padding:13px 20px;border-radius:999px;font-weight:900;cursor:pointer;margin:4px}
+button.secondary{background:#1e293b;color:#fff;border:1px solid #334155}.meta{color:#94a3b8;line-height:1.6}.warn{color:#fbbf24;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:18px}
+@media(max-width:760px){.stats{grid-template-columns:repeat(2,1fr)}}
+</style></head><body><main class="wrap"><span class="badge">ML · TIME SERIES · DEMO</span>
+<h1>Bitcoin <span>Prediction</span></h1>
+<p class="sub">Ensemble-learning research project with rolling returns, moving averages and volatility features.</p>
+<p class="warn">Educational demo with synthetic illustrative data — not financial advice, not live BTC prices.</p>
+<section class="stats"><div class="stat"><b id="last">—</b><span>Last demo price</span></div>
+<div class="stat"><b id="ma7">—</b><span>7-day average</span></div>
+<div class="stat"><b id="ma30">—</b><span>30-day average</span></div>
+<div class="stat"><b id="vol">—</b><span>Volatility</span></div></section>
+<section class="card"><canvas id="chart" width="1000" height="340"></canvas>
+<p class="meta">Orange: demo price · Blue: 7-day MA · Green: 30-day MA</p>
+<button id="regen">Generate new demo series</button><button class="secondary" id="trendBtn">Toggle trend view</button>
+<p class="meta" id="signal"></p></section>
+<div class="grid">
+<div class="card"><h3>Features</h3><p class="meta">Daily returns, 7/30-day moving averages, rolling volatility — see features.py.</p></div>
+<div class="card"><h3>Model</h3><p class="meta">Ensemble learning notebook for price prediction experiments.</p></div>
+<div class="card"><h3>Honest limits</h3><p class="meta">Markets are noisy. Past patterns do not guarantee future prices.</p></div></div>
+</main><script>
+let prices=[],trend=false;const $=id=>document.getElementById(id);
+function gen(){prices=[];let p=97000;for(let i=0;i<90;i++){p*=1+(Math.random()-.485)*.025;prices.push(p)}draw()}
+function ma(n,i){let s=prices.slice(Math.max(0,i-n+1),i+1);return s.reduce((a,b)=>a+b,0)/s.length}
+function draw(){let last=prices[prices.length-1];$('last').textContent='$'+Math.round(last).toLocaleString();
+$('ma7').textContent='$'+Math.round(ma(7,89)).toLocaleString();$('ma30').textContent='$'+Math.round(ma(30,89)).toLocaleString();
+let rets=prices.slice(1).map((p,i)=>p/prices[i]-1),mean=rets.reduce((a,b)=>a+b,0)/rets.length;
+let vol=Math.sqrt(rets.reduce((a,r)=>a+(r-mean)**2,0)/rets.length);$('vol').textContent=(vol*100).toFixed(2)+'%';
+$('signal').textContent=ma(7,89)>ma(30,89)?'Demo signal: short-term average above long-term average (uptrend pattern).':'Demo signal: short-term average below long-term average (downtrend pattern).';
+let c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,1000,340);
+let all=trend?prices.map((_,i)=>ma(7,i)):prices,min=Math.min(...prices)*.98,max=Math.max(...prices)*1.02;
+function line(vals,color){x.beginPath();x.strokeStyle=color;x.lineWidth=3;
+vals.forEach((v,i)=>{let px=30+i*(940/89),py=310-((v-min)/(max-min))*280;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+x.strokeStyle='#26335c';for(let i=0;i<5;i++){x.beginPath();x.moveTo(30,30+i*70);x.lineTo(970,30+i*70);x.stroke()}
+line(prices,'#fb923c');line(prices.map((_,i)=>ma(7,i)),'#38bdf8');line(prices.map((_,i)=>ma(30,i)),'#34d399')}
+$('regen').addEventListener('click',gen);$('trendBtn').addEventListener('click',()=>{trend=!trend;draw()});gen();
+</script></body></html>
